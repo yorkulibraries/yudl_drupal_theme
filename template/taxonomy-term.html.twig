@@ -35,6 +35,12 @@
   {{ title_suffix }}
   <div class="container-fluid px-0 mt-4 mb-4">
     <div class='taxonomy-data py-2'>
+      {% if rights_statement %}
+        <div class='row g-0 border-bottom py-2'>
+          <div class='col-md-3 pe-md-3 fw-bold'>{{ 'Icon'|t }}</div>
+          <div class='col-md-9'>{{ rights_statement }}</div>
+        </div>
+      {% endif %}
       {% for fieldName, fieldData in content %}
         {% if fieldData['#title'] is not empty %}
           {% if fieldName == 'description' %}

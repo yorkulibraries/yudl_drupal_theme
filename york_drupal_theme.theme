@@ -7,6 +7,7 @@
 
 use Drupal\Core\Form\FormStateInterface;
 use Drupal\node\NodeInterface;
+use Drupal\taxonomy\TermInterface;
 use Drupal\views\ViewExecutable;
 
 /**
@@ -244,16 +245,11 @@ function york_drupal_theme_prefill_contact_element(array &$element, $field_hint,
  * Implements hook_preprocess_field().
  */
 function york_drupal_theme_preprocess_field(&$variables) {
-  $base_path = \Drupal::request()->getSchemeAndHttpHost();
   if ($variables['element']['#field_name'] == 'field_rights') {
-    foreach ($variables['element']['#items'] as $key => $items) {
-      $entity = $items->entity;
-      if (!empty($entity)) {
-        $image_url = $entity->get('field_image_url_')->uri;
-        $alt_text = isset($variables['element'][$key]['#title']) ? $variables['element'][$key]['#title'] : '';
-        $term_path = $entity->get('path')->alias;
-        $image = '<p><a href="' . $base_path . $term_path . '"><img class="p-1 bg-black copy_right" src="' . $image_url . '" alt="' . $alt_text . '" /></a></p>';
-        $variables['items'][$key]['content'] = ['#markup' => $image];
+    foreach ($variables['element']['#items'] as $key => $item) {
+      $term = $item->entity;
+      if ($term instanceof TermInterface) {
+        $variables['items'][$key]['content'] = york_drupal_theme_rights_badge($term);
       }
     }
   }
@@ -289,13 +285,136 @@ function york_drupal_theme_preprocess_field(&$variables) {
 function york_drupal_theme_preprocess_taxonomy_term(&$variables) {
 
   $term = $variables['term'];
-  $taxonomy_term = $variables["elements"]["#taxonomy_term"];
-  if ($term->hasField('field_image_url_')){
-    $alt_text = $taxonomy_term->hasField('name') ? $taxonomy_term->get('name')->value : "";
-    $image_url = $term->get('field_image_url_')->uri;
-    $image = '<img class="p-1 bg-black copy_right" src="' . $image_url . '" alt="'. $alt_text.'">';
-    $variables['content'][0] = ['#markup' => $image];
+  if ($term->bundle() === 'rights') {
+    // taxonomy-term.html.twig prints this as the first row of the fields.
+    $variables['rights_statement'] = york_drupal_theme_rights_badge($term, TRUE);
   }
+}
+
+/**
+ * Icons and statement links for the rights vocabulary, keyed by term ID.
+ *
+ * The images used to be hotlinked from each term's field_image_url_, and the
+ * Local Contexts ones broke when that site moved its files. The icons now ship
+ * in images/rights/. Term IDs 59-95 are the same on dev and production.
+ *
+ * Each entry: [family, [icon files], statement URL].
+ */
+function york_drupal_theme_rights_map(): array {
+  $rs = 'https://rightsstatements.org/vocab/';
+  $cc = 'https://creativecommons.org/';
+  $lc = 'https://localcontexts.org/label/';
+  $tk = static fn(string $slug, string $icon = '') => ['tk', ['tk-' . ($icon ?: $slug) . '.png'], $lc . 'tk-' . $slug . '/'];
+  $cc_icons = static fn(string $code) => array_merge(['cc-cc.svg'], array_map(static fn($part) => 'cc-' . $part . '.svg', explode('-', $code)));
+
+  return [
+    59 => ['rs', ['rs-inc.svg'], $rs . 'InC/1.0/'],
+    60 => ['rs', ['rs-inc.svg'], $rs . 'InC-OW-EU/1.0/'],
+    61 => ['rs', ['rs-inc.svg'], $rs . 'InC-EDU/1.0/'],
+    62 => ['rs', ['rs-inc.svg'], $rs . 'InC-NC/1.0/'],
+    63 => ['rs', ['rs-inc.svg'], $rs . 'InC-RUU/1.0/'],
+    64 => ['rs', ['rs-noc.svg'], $rs . 'NoC-CR/1.0/'],
+    65 => ['rs', ['rs-noc.svg'], $rs . 'NoC-NC/1.0/'],
+    66 => ['rs', ['rs-noc.svg'], $rs . 'NoC-OKLR/1.0/'],
+    67 => ['rs', ['rs-noc.svg'], $rs . 'NoC-US/1.0/'],
+    68 => ['rs', ['rs-other.svg'], $rs . 'CNE/1.0/'],
+    69 => ['rs', ['rs-other.svg'], $rs . 'UND/1.0/'],
+    70 => ['rs', ['rs-other.svg'], $rs . 'NKC/1.0/'],
+    71 => $tk('clan'),
+    72 => $tk('multiple-communities'),
+    73 => $tk('non-verified'),
+    74 => $tk('family'),
+    75 => $tk('seasonal'),
+    76 => $tk('outreach'),
+    77 => $tk('verified'),
+    78 => $tk('attribution'),
+    79 => $tk('community-use-only'),
+    80 => $tk('secret-sacred'),
+    81 => $tk('women-general'),
+    82 => $tk('women-restricted'),
+    83 => $tk('men-general'),
+    84 => $tk('men-restricted'),
+    85 => $tk('non-commercial'),
+    // Local Contexts renamed TK Commercial to TK Open to Commercialization.
+    86 => $tk('commercial', 'open-to-commercialization'),
+    87 => $tk('community-voice'),
+    88 => $tk('culturally-sensitive'),
+    89 => ['cc', $cc_icons('by'), $cc . 'licenses/by/4.0/'],
+    90 => ['cc', $cc_icons('by-sa'), $cc . 'licenses/by-sa/4.0/'],
+    91 => ['cc', $cc_icons('by-nd'), $cc . 'licenses/by-nd/4.0/'],
+    92 => ['cc', $cc_icons('by-nc'), $cc . 'licenses/by-nc/4.0/'],
+    93 => ['cc', $cc_icons('by-nc-sa'), $cc . 'licenses/by-nc-sa/4.0/'],
+    94 => ['cc', $cc_icons('by-nc-nd'), $cc . 'licenses/by-nc-nd/4.0/'],
+    95 => ['cc', ['cc-pd.svg'], $cc . 'publicdomain/mark/1.0/'],
+  ];
+}
+
+/**
+ * Builds the badge for a rights term: icons, name, source and statement link.
+ *
+ * @param \Drupal\taxonomy\TermInterface $term
+ *   A term from the rights vocabulary.
+ * @param bool $on_term_page
+ *   For the term's own page, where the title gives the name and the Authority
+ *   row the source and statement link: only the icons, as a field row value.
+ */
+function york_drupal_theme_rights_badge(TermInterface $term, bool $on_term_page = FALSE): array {
+  $map = york_drupal_theme_rights_map();
+  $term = \Drupal::service('entity.repository')->getTranslationFromContext($term);
+  $base = \Drupal::service('file_url_generator')->generateString(
+    \Drupal::service('extension.list.theme')->getPath('york_drupal_theme') . '/images/rights/'
+  );
+
+  $family = 'other';
+  $icons = [];
+  $statement = NULL;
+  if (isset($map[$term->id()])) {
+    [$family, $files, $statement] = $map[$term->id()];
+    $icons = array_map(static fn($file) => $base . $file, $files);
+  }
+  elseif ($term->hasField('field_image_url_') && !$term->get('field_image_url_')->isEmpty()) {
+    // A term added after this map was written: fall back to its stored image.
+    $icons = [$term->get('field_image_url_')->uri];
+  }
+
+  $sources = [
+    'rs' => t('RightsStatements.org'),
+    'cc' => t('Creative Commons'),
+    'tk' => t('Local Contexts · Traditional Knowledge Label'),
+  ];
+
+  $icons_markup = '{% if icons %}<span class="rights-badge__icons" aria-hidden="true">{% for icon in icons %}<img src="{{ icon }}" alt="" loading="lazy">{% endfor %}</span>{% endif %}';
+  $source_markup = '{{ source }}{% if source and statement %} · {% endif %}{% if statement %}<a href="{{ statement }}">{{ statement_text }}</a>{% endif %}';
+
+  if ($on_term_page) {
+    // The Authority row on that page already names the source and links to
+    // the statement.
+    // The icons are the row's only content, so they carry the name as alt text.
+    $template = '<div class="rights-term rights-term--{{ family }}"><span class="rights-badge__icons">'
+      . '{% for icon in icons %}<img src="{{ icon }}" alt="{{ loop.first ? name : \'\' }}" loading="lazy">{% endfor %}'
+      . '</span></div>';
+  }
+  else {
+    $template = '<div class="rights-badge rights-badge--{{ family }}">' . $icons_markup
+      . '<span class="rights-badge__text"><a class="rights-badge__name" href="{{ url }}">{{ name }}</a>'
+      . '{% if source or statement %}<span class="rights-badge__source">' . $source_markup . '</span>{% endif %}'
+      . '</span></div>';
+  }
+
+  return [
+    '#type' => 'inline_template',
+    '#template' => $template,
+    '#context' => [
+      'family' => $family,
+      'icons' => $icons,
+      'name' => $term->label(),
+      'url' => $term->toUrl()->toString(),
+      'source' => $sources[$family] ?? NULL,
+      'statement' => $statement,
+      'statement_text' => t('Read the statement'),
+    ],
+    '#attached' => ['library' => ['york_drupal_theme/rights']],
+  ];
 }
 
 /**

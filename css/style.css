@@ -1027,10 +1027,6 @@ details.horizontal-tabs-pane .row:nth-child(2n),
   }
 }
 
-.copy_right {
-  height: 46px;
-}
-
 /* Collection Search Results -- Box Removal */
 .node--view-mode-collection-search {
   padding: 5px;

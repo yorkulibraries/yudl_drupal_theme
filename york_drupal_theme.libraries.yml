@@ -63,3 +63,8 @@ embed_button:
     - core/drupal
     - core/once
     - york_drupal_theme/bootstrap_cdn
+
+rights:
+  css:
+    theme:
+      css/rights.css: {}
