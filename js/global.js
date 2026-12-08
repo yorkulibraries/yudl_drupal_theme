@@ -229,14 +229,6 @@
         matchingElements.addClass("description-text");
       }
 
-      // Hide background on Explore Cat/Dogs pages.
-      // https://digital.library.yorku.ca/explore/toronto-telegram/cats
-      // https://digital.library.yorku.ca/explore/toronto-telegram/dogs
-      var body = document.body;
-      if (body.classList.contains('page-view-explore-dogs') || body.classList.contains('page-view-explore-cats')) {
-        body.classList.add('view-explore-no-background');
-      }
-
       // Hide high resolution text on The Golha Programmes items.
       var breadcrumbLinkExists = $("a[href='/sound-and-moving-image-library-smil/golha-programmes']", context).length > 0;
       if (breadcrumbLinkExists) {

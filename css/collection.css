@@ -497,7 +497,9 @@
   margin: 0;
 }
 
-.view-collection-search .views-view-grid {
+.view-collection-search .views-view-grid,
+.view.explore-cats .views-view-grid,
+.view.explore-dogs .views-view-grid {
   display: grid;
   grid-template-columns: repeat(5, minmax(0, 1fr));
   gap: 1.5rem 1.25rem;
@@ -506,22 +508,93 @@
   float: none;
 }
 
-.view-collection-search .views-view-grid > .views-row {
+.view-collection-search .views-view-grid > .views-row,
+.view.explore-cats .views-view-grid > .views-row,
+.view.explore-dogs .views-view-grid > .views-row {
   display: contents;
 }
 
 .view-collection-search .views-view-grid::before,
 .view-collection-search .views-view-grid::after,
 .view-collection-search .views-view-grid > .views-row::before,
-.view-collection-search .views-view-grid > .views-row::after {
+.view-collection-search .views-view-grid > .views-row::after,
+.view.explore-cats .views-view-grid::before,
+.view.explore-cats .views-view-grid::after,
+.view.explore-cats .views-view-grid > .views-row::before,
+.view.explore-cats .views-view-grid > .views-row::after,
+.view.explore-dogs .views-view-grid::before,
+.view.explore-dogs .views-view-grid::after,
+.view.explore-dogs .views-view-grid > .views-row::before,
+.view.explore-dogs .views-view-grid > .views-row::after {
   display: none;
 }
 
-.view-collection-search .views-col {
+.view-collection-search .views-col,
+.view.explore-cats .views-view-grid .views-col,
+.view.explore-dogs .views-view-grid .views-col {
   width: auto !important;
   max-width: none;
   padding: 0;
   float: none;
+}
+
+/* ---- Explore pages (Toronto Telegram cats and dogs): the collection band
+ * and cards. The view header links back to the fonds. Overrides the
+ * [class*="view-explore"] grid boxes in style.css. */
+.view.explore-cats,
+.view.explore-dogs {
+  position: relative;
+  margin-top: 1rem;
+  margin-bottom: 0;
+  padding: 2rem 0 2.5rem;
+  background: #f5f5f5;
+  box-shadow: 0 0 0 100vmax #f5f5f5;
+  clip-path: inset(0 -100vmax);
+}
+
+/* The "N items from the <collection>" line sits where the collection page
+ * shows its results count. */
+.view.explore-cats .view-header,
+.view.explore-dogs .view-header {
+  margin-bottom: 1rem;
+}
+
+.view.explore-cats .view-header p:last-child,
+.view.explore-dogs .view-header p:last-child {
+  margin-bottom: 0;
+}
+
+.view.explore-cats .view-content.row,
+.view.explore-dogs .view-content.row {
+  margin: 0;
+  padding: 0;
+}
+
+.view.explore-cats .views-infinite-scroll-content-wrapper,
+.view.explore-dogs .views-infinite-scroll-content-wrapper {
+  padding: 0;
+}
+
+.view.explore-cats .views-view-grid .views-col,
+.view.explore-cats .views-view-grid .views-col:hover,
+.view.explore-cats .views-view-grid .views-col:focus,
+.view.explore-dogs .views-view-grid .views-col,
+.view.explore-dogs .views-view-grid .views-col:hover,
+.view.explore-dogs .views-view-grid .views-col:focus {
+  padding: 0;
+  background: none;
+  border: 0;
+}
+
+.view.explore-cats .collection-card__title,
+.view.explore-dogs .collection-card__title {
+  margin-top: 0.55rem;
+  font-weight: 500;
+}
+
+.view.explore-cats .collection-card__title a,
+.view.explore-dogs .collection-card__title a {
+  font-weight: inherit;
 }
 
 .collection-card {
@@ -625,7 +698,9 @@
 }
 
 @media (max-width: 1199.98px) {
-  .view-collection-search .views-view-grid {
+  .view-collection-search .views-view-grid,
+  .view.explore-cats .views-view-grid,
+  .view.explore-dogs .views-view-grid {
     grid-template-columns: repeat(4, minmax(0, 1fr));
   }
 }
@@ -659,7 +734,9 @@
     margin-left: 0;
   }
 
-  .view-collection-search .views-view-grid {
+  .view-collection-search .views-view-grid,
+  .view.explore-cats .views-view-grid,
+  .view.explore-dogs .views-view-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }

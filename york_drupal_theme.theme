@@ -615,9 +615,48 @@ function york_drupal_theme_preprocess_block(&$variables) {
  * Implements hook_preprocess_HOOK() for views_view.
  */
 function york_drupal_theme_preprocess_views_view(&$variables) {
-  if ($variables['view']->id() === 'collection_search') {
+  $view = $variables['view'];
+  if ($view->id() === 'collection_search') {
     $variables['#attached']['library'][] = 'york_drupal_theme/collection';
   }
+  if ($view->id() === 'explore' && in_array($view->current_display, ['explore_cats', 'explore_dogs'], TRUE)) {
+    $variables['#attached']['library'][] = 'york_drupal_theme/collection';
+    york_drupal_theme_build_explore_header($variables);
+  }
+}
+
+/**
+ * Adds "N items from the <collection>" above an explore page's cards.
+ *
+ * The Toronto Telegram cats and dogs pages are a subject within one
+ * collection. The collection comes from the display's field_member_of filter,
+ * so the line follows the view config.
+ */
+function york_drupal_theme_build_explore_header(array &$variables) {
+  $view = $variables['view'];
+  // Infinite scroll appends later pages under this header.
+  if (!empty($view->getCurrentPage())) {
+    return;
+  }
+  $filter = $view->display_handler->getOption('filters')['field_member_of_target_id'] ?? NULL;
+  $nid = $filter['value']['value'] ?? NULL;
+  $collection = $nid ? \Drupal::entityTypeManager()->getStorage('node')->load($nid) : NULL;
+  if (!$collection instanceof NodeInterface || !$collection->access('view')) {
+    return;
+  }
+
+  $total = (int) ($view->total_rows ?? 0);
+  $variables['header']['explore_from'] = [
+    '#type' => 'inline_template',
+    '#template' => '<p class="collection-results-count">{% if total %}{{ count }} {{ "from the"|t }} {% else %}{{ "From the"|t }} {% endif %}<a href="{{ url }}">{{ label }}</a></p>',
+    '#context' => [
+      'total' => $total,
+      'count' => \Drupal::translation()->formatPlural($total, '1 item', '@n items', ['@n' => number_format($total)]),
+      'url' => $collection->toUrl()->toString(),
+      'label' => $collection->label(),
+    ],
+    '#cache' => ['tags' => $collection->getCacheTags()],
+  ];
 }
 
 /**
