@@ -325,10 +325,14 @@ function york_drupal_theme_preprocess_node(&$variables) {
  * book manifest. This used to be a block placed above the node by the
  * openseadragon_block context, which put the node's header ("Submitted by")
  * under the viewer; inside the node it sits where single objects have theirs.
+ *
+ * Only the node the page shows gets the viewer. Drupal sets $variables['page']
+ * only in the full view mode, and paged objects are switched to the
+ * open_seadragon view mode, so this checks the route instead.
  */
 function york_drupal_theme_build_paged_viewer(array &$variables) {
   $node = $variables['node'];
-  if (empty($variables['page']) || !$node instanceof NodeInterface || !$node->hasField('field_model') || $node->get('field_model')->isEmpty()) {
+  if (!$node instanceof NodeInterface || !$node->hasField('field_model') || $node->get('field_model')->isEmpty()) {
     return;
   }
   $model = $node->get('field_model')->entity;
@@ -337,6 +341,15 @@ function york_drupal_theme_build_paged_viewer(array &$variables) {
   }
   $paged_models = ['https://schema.org/Book', 'https://schema.org/PublicationIssue'];
   if (!in_array($model->get('field_external_uri')->first()->getUrl()->getUri(), $paged_models, TRUE)) {
+    return;
+  }
+
+  // Whether the viewer is shown depends on the route, so the node's render
+  // cache must vary by it.
+  $variables['#cache']['contexts'][] = 'route';
+  $route_match = \Drupal::routeMatch();
+  if ($route_match->getRouteName() !== 'entity.node.canonical'
+    || (string) $route_match->getRawParameter('node') !== (string) $node->id()) {
     return;
   }
 
