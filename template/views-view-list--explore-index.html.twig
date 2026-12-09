@@ -1,0 +1,28 @@
+{#
+/**
+ * @file
+ * One initial's section on an explore index page (collections, types).
+ *
+ * The view groups its rows by initial and renders this template once per
+ * group. The heading's id is the target of the initials navigation above.
+ *
+ * Available variables:
+ * - title: The group's initial.
+ * - anchor: The heading's id.
+ * - count_label: "8 collections", "12 types".
+ * - rows: Items with content and attributes.
+ */
+#}
+<section class="explore-index__group">
+  {% if title %}
+    <div class="explore-terms-heading explore-index__heading"{% if anchor %} id="{{ anchor }}"{% endif %}>
+      <h2>{{ title }}</h2>
+      <span>{{ count_label }}</span>
+    </div>
+  {% endif %}
+  <ul class="explore-terms__list">
+    {% for row in rows %}
+      <li{{ row.attributes }}>{{ row.content }}</li>
+    {% endfor %}
+  </ul>
+</section>

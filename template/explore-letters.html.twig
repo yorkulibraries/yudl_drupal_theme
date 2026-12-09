@@ -1,0 +1,41 @@
+{#
+/**
+ * @file
+ * Initials navigation for the explore pages.
+ *
+ * Latin initials are tiles. Other initials (numbers, symbols, other scripts)
+ * are grouped by script on a second line. Built in
+ * york_drupal_theme_explore_letters(). On the term pages the links go to each
+ * initial's page; on the index pages (collections, types) they jump to the
+ * initial's section.
+ *
+ * Available variables:
+ * - latin_rows: Items with label, url and active.
+ * - script_groups: Each with a label, a lang (or NULL) and rows (items as
+ *   above).
+ * - nav_label: The navigation's accessible name.
+ */
+#}
+<nav class="explore-letters" aria-label="{{ nav_label }}">
+  {% if latin_rows %}
+    <ul class="explore-letters__tiles">
+      {% for row in latin_rows %}
+        <li><a href="{{ row.url }}"{% if row.active %} class="is-active" aria-current="page"{% endif %}>{{ row.label }}</a></li>
+      {% endfor %}
+    </ul>
+  {% endif %}
+  {% if script_groups %}
+    <div class="explore-letters__other">
+      {% for group in script_groups %}
+        <div class="explore-letters__group">
+          <span class="explore-letters__label">{{ group.label }}</span>
+          <ul{% if group.lang %} lang="{{ group.lang }}"{% endif %}>
+            {% for row in group.rows %}
+              <li><a href="{{ row.url }}"{% if row.active %} class="is-active" aria-current="page"{% endif %}>{{ row.label }}</a></li>
+            {% endfor %}
+          </ul>
+        </div>
+      {% endfor %}
+    </div>
+  {% endif %}
+</nav>

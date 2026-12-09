@@ -623,6 +623,228 @@ function york_drupal_theme_preprocess_views_view(&$variables) {
     $variables['#attached']['library'][] = 'york_drupal_theme/collection';
     york_drupal_theme_build_explore_header($variables);
   }
+  $kind = york_drupal_theme_explore_kind($view->id(), $view->current_display);
+  if ($kind === 'terms') {
+    $variables['#attached']['library'][] = 'york_drupal_theme/explore_terms';
+    $variables['attributes']['class'][] = 'explore-terms-page';
+    york_drupal_theme_build_explore_terms_heading($variables);
+  }
+  elseif ($kind === 'index') {
+    $variables['#attached']['library'][] = 'york_drupal_theme/explore_terms';
+    $variables['attributes']['class'][] = 'explore-index-page';
+    york_drupal_theme_build_explore_index_letters($variables);
+  }
+}
+
+/**
+ * Implements hook_theme().
+ */
+function york_drupal_theme_theme($existing, $type, $theme, $path) {
+  return [
+    // Initials navigation shared by the explore pages: Latin tiles, then the
+    // other initials grouped by script. See york_drupal_theme_explore_letters().
+    'explore_letters' => [
+      'variables' => [
+        'latin_rows' => [],
+        'script_groups' => [],
+        'nav_label' => '',
+      ],
+      'template' => 'explore-letters',
+      'path' => $path . '/template',
+    ],
+  ];
+}
+
+/**
+ * Says which kind of explore page a view display is.
+ *
+ * @return string|null
+ *   'terms' for the one-initial-per-page term views (creators, subjects,
+ *   locations: summary navigation plus one initial's terms), 'index' for the
+ *   one-page lists grouped by initial (collections, resource types), NULL for
+ *   anything else.
+ */
+function york_drupal_theme_explore_kind(string $view_id, ?string $display_id): ?string {
+  if (in_array($view_id, ['explore_creators', 'explore_subjects', 'explore_locations'], TRUE)) {
+    return $display_id === 'page_1' ? 'terms' : NULL;
+  }
+  if (($view_id === 'explore' && $display_id === 'explore_collections')
+    || ($view_id === 'explore_resource_types' && $display_id === 'page_1')) {
+    return 'index';
+  }
+  return NULL;
+}
+
+/**
+ * Returns "N creators" (subjects, locations, collections, types).
+ */
+function york_drupal_theme_explore_noun(string $view_id, int $count) {
+  $t = \Drupal::translation();
+  $args = ['@n' => number_format($count)];
+  return match ($view_id) {
+    'explore_creators' => $t->formatPlural($count, '1 creator', '@n creators', $args),
+    'explore_subjects' => $t->formatPlural($count, '1 subject', '@n subjects', $args),
+    'explore_locations' => $t->formatPlural($count, '1 location', '@n locations', $args),
+    'explore' => $t->formatPlural($count, '1 collection', '@n collections', $args),
+    'explore_resource_types' => $t->formatPlural($count, '1 type', '@n types', $args),
+    default => NULL,
+  };
+}
+
+/**
+ * Returns the navigation label for an explore view.
+ */
+function york_drupal_theme_explore_nav_label(string $view_id) {
+  return match ($view_id) {
+    'explore_creators' => t('Browse creators by initial'),
+    'explore_subjects' => t('Browse subjects by initial'),
+    'explore_locations' => t('Browse locations by initial'),
+    'explore' => t('Jump to collections by initial'),
+    default => t('Jump to types by initial'),
+  };
+}
+
+/**
+ * Returns the id of an index page's section for an initial.
+ */
+function york_drupal_theme_explore_anchor(string $initial): string {
+  return 'initial-' . mb_strtolower($initial);
+}
+
+/**
+ * Adds the "A · 520 creators" heading under an explore term page's letters.
+ */
+function york_drupal_theme_build_explore_terms_heading(array &$variables) {
+  $view = $variables['view'];
+  $letter = $view->args[0] ?? '';
+  if ($letter === '' || empty($view->result)) {
+    return;
+  }
+  $variables['header']['explore_terms_heading'] = [
+    '#type' => 'inline_template',
+    '#template' => '<div class="explore-terms-heading"><h2>{{ letter }}</h2><span>{{ count }}</span></div>',
+    '#context' => [
+      'letter' => mb_strtoupper($letter),
+      'count' => york_drupal_theme_explore_noun($view->id(), count($view->result)),
+    ],
+  ];
+}
+
+/**
+ * Adds jump links to each initial's section above an explore index page.
+ *
+ * The initials are the view's rendered grouping field, the same values the
+ * group headings use, so the links and the section ids match.
+ */
+function york_drupal_theme_build_explore_index_letters(array &$variables) {
+  $view = $variables['view'];
+  $style = $view->style_plugin;
+  $field = $style->options['grouping'][0]['field'] ?? NULL;
+  if (!$field || empty($view->result)) {
+    return;
+  }
+  $items = [];
+  foreach (array_keys($view->result) as $index) {
+    $initial = trim(strip_tags((string) $style->getField($index, $field)));
+    if ($initial !== '' && !isset($items[$initial])) {
+      $items[$initial] = [
+        'label' => $initial,
+        'url' => '#' . york_drupal_theme_explore_anchor($initial),
+        'active' => FALSE,
+      ];
+    }
+  }
+  $variables['header']['explore_letters'] = york_drupal_theme_explore_letters(array_values($items), york_drupal_theme_explore_nav_label($view->id()));
+}
+
+/**
+ * Implements hook_theme_suggestions_HOOK_alter() for views_view_summary_unformatted.
+ */
+function york_drupal_theme_theme_suggestions_views_view_summary_unformatted_alter(array &$suggestions, array $variables) {
+  $view = $variables['view'];
+  if (york_drupal_theme_explore_kind($view->id(), 'page_1') === 'terms') {
+    $suggestions[] = 'views_view_summary_unformatted__explore_terms';
+  }
+}
+
+/**
+ * Implements hook_theme_suggestions_HOOK_alter() for views_view_list.
+ */
+function york_drupal_theme_theme_suggestions_views_view_list_alter(array &$suggestions, array $variables) {
+  $view = $variables['view'];
+  if (york_drupal_theme_explore_kind($view->id(), $view->current_display) === 'index') {
+    $suggestions[] = 'views_view_list__explore_index';
+  }
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for views_view_list.
+ *
+ * Gives each initial's section on an explore index page its id and count.
+ */
+function york_drupal_theme_preprocess_views_view_list(array &$variables) {
+  $view = $variables['view'];
+  if (york_drupal_theme_explore_kind($view->id(), $view->current_display) !== 'index') {
+    return;
+  }
+  $initial = trim(strip_tags((string) ($variables['title'] ?? '')));
+  $variables['anchor'] = $initial !== '' ? york_drupal_theme_explore_anchor($initial) : '';
+  $variables['count_label'] = york_drupal_theme_explore_noun($view->id(), count($variables['rows']));
+}
+
+/**
+ * Builds the explore initials navigation.
+ *
+ * Latin initials become the A–Z tiles. Everything else (digits, punctuation,
+ * other scripts) is grouped by Unicode script for a second, quieter line.
+ *
+ * @param array $items
+ *   Initials in display order, each with 'label', 'url' and 'active'.
+ * @param string|\Stringable $nav_label
+ *   The navigation's accessible name.
+ *
+ * @return array
+ *   An explore_letters render array.
+ */
+function york_drupal_theme_explore_letters(array $items, $nav_label): array {
+  // Label => [pattern for the initial, lang], in display order. The first
+  // match wins. The lang lets screen readers voice the letters; Arabic covers
+  // the Arabic script, Persian letters included.
+  $groups = [
+    (string) t('Numbers') => ['/^\p{Nd}/u', NULL],
+    'latin' => ['/^\p{Latin}/u', NULL],
+    (string) t('Greek') => ['/^\p{Greek}/u', 'el'],
+    (string) t('Cyrillic') => ['/^\p{Cyrillic}/u', NULL],
+    (string) t('Hebrew') => ['/^\p{Hebrew}/u', 'he'],
+    (string) t('Arabic') => ['/^\p{Arabic}/u', 'ar'],
+    (string) t('Burmese') => ['/^\p{Myanmar}/u', 'my'],
+    (string) t('Chinese') => ['/^\p{Han}/u', 'zh'],
+    (string) t('Japanese') => ['/^[\p{Hiragana}\p{Katakana}]/u', 'ja'],
+    (string) t('Korean') => ['/^\p{Hangul}/u', 'ko'],
+    (string) t('Symbols') => ['/^[\p{P}\p{S}\p{Lm}]/u', NULL],
+    (string) t('Other') => ['/./u', NULL],
+  ];
+  $buckets = array_fill_keys(array_keys($groups), []);
+  foreach ($items as $item) {
+    foreach ($groups as $label => [$pattern]) {
+      if (preg_match($pattern, $item['label'])) {
+        $buckets[$label][] = $item;
+        break;
+      }
+    }
+  }
+  $latin = $buckets['latin'];
+  unset($buckets['latin']);
+  $script_groups = [];
+  foreach (array_filter($buckets) as $label => $group_items) {
+    $script_groups[] = ['label' => $label, 'lang' => $groups[$label][1], 'rows' => $group_items];
+  }
+  return [
+    '#theme' => 'explore_letters',
+    '#latin_rows' => $latin,
+    '#script_groups' => $script_groups,
+    '#nav_label' => $nav_label,
+  ];
 }
 
 /**
@@ -853,6 +1075,20 @@ function york_drupal_theme_preprocess_views_view_summary_unformatted(array &$var
     if (isset($row->count)) {
       $row->count = number_format($row->count);
     }
+  }
+  // The explore term views' initials. Their counts are left out: they count
+  // item–term links, which is neither the number of terms nor of items.
+  $view = $vars['view'];
+  if (york_drupal_theme_explore_kind($view->id(), 'page_1') === 'terms') {
+    $items = [];
+    foreach ($vars['rows'] as $row) {
+      $items[] = [
+        'label' => trim((string) $row->link),
+        'url' => $row->url,
+        'active' => !empty($row->active),
+      ];
+    }
+    $vars['letters'] = york_drupal_theme_explore_letters($items, york_drupal_theme_explore_nav_label($view->id()));
   }
 }
 

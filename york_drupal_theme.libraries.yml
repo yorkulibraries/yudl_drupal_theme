@@ -68,3 +68,8 @@ rights:
   css:
     theme:
       css/rights.css: {}
+
+explore_terms:
+  css:
+    theme:
+      css/explore-terms.css: {}

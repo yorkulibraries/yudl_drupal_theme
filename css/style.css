@@ -1092,7 +1092,9 @@ div[property="dcterms:description"]:only-of-type {
 }
 
 /* Explore-* Pages Styling */
-[class*="view-explore"] {
+/* .view so the body's page-view-explore-* class doesn't get the margin,
+ * which left a gap under the footer. */
+.view[class*="view-explore"] {
   margin-bottom: 20px;
 }
 [class*="view-explore"] h3,
