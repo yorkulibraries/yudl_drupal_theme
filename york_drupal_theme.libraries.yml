@@ -73,3 +73,8 @@ explore_terms:
   css:
     theme:
       css/explore-terms.css: {}
+
+about_pages:
+  css:
+    theme:
+      css/about-pages.css: {}

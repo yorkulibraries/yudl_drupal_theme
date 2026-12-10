@@ -6,6 +6,7 @@
  */
 
 use Drupal\Core\Form\FormStateInterface;
+use Drupal\Core\Template\Attribute;
 use Drupal\node\NodeInterface;
 use Drupal\taxonomy\TermInterface;
 use Drupal\views\ViewExecutable;
@@ -147,6 +148,47 @@ function york_drupal_theme_form_views_exposed_form_alter(&$form, FormStateInterf
  */
 function york_drupal_theme_preprocess_menu(&$variables) {
   $variables['items'] = _york_drupal_theme_reindex_menu_items($variables['items']);
+
+  if (($variables['menu_name'] ?? '') === 'about') {
+    york_drupal_theme_mark_about_section($variables);
+  }
+}
+
+/**
+ * Highlights the About menu item whose section holds the current page.
+ *
+ * The metadata field and policy pages have menus of their own, so the About
+ * menu has no link to them and Drupal's active trail leaves Metadata
+ * unhighlighted. This marks the item whose path is the longest prefix of the
+ * current path: /about/metadata for /about/metadata/date, not /about.
+ */
+function york_drupal_theme_mark_about_section(array &$variables) {
+  $variables['#cache']['contexts'][] = 'url.path';
+  foreach ($variables['items'] as $item) {
+    if (!empty($item['in_active_trail'])) {
+      // Drupal found the page in this menu.
+      return;
+    }
+  }
+
+  $alias_manager = \Drupal::service('path_alias.manager');
+  $current = $alias_manager->getAliasByPath(\Drupal::service('path.current')->getPath());
+
+  $best = NULL;
+  $best_length = 0;
+  foreach ($variables['items'] as $key => $item) {
+    if (!$item['url']->isRouted() || $item['url']->getRouteName() === '<front>') {
+      continue;
+    }
+    $path = $alias_manager->getAliasByPath('/' . $item['url']->getInternalPath());
+    if (str_starts_with($current, $path . '/') && strlen($path) > $best_length) {
+      $best = $key;
+      $best_length = strlen($path);
+    }
+  }
+  if ($best !== NULL) {
+    $variables['items'][$best]['in_active_trail'] = TRUE;
+  }
 }
 
 /**
@@ -609,6 +651,46 @@ function york_drupal_theme_preprocess_block(&$variables) {
       $variables['attributes']['class'][] = 'collection-title-row';
     }
   }
+
+  if (in_array($variables['elements']['#id'] ?? '', YORK_DRUPAL_THEME_ABOUT_BLOCKS, TRUE)) {
+    $variables['attributes']['class'][] = 'about-nav';
+    $variables['#attached']['library'][] = 'york_drupal_theme/about_pages';
+  }
+}
+
+/**
+ * The sidebar menu blocks of the About pages.
+ *
+ * Pages that show them get the About layout: a grey page with the menu cards
+ * on the left and the content in a white card.
+ */
+const YORK_DRUPAL_THEME_ABOUT_BLOCKS = [
+  'york_drupal_theme_about_menu',
+  'york_drupal_theme_metadata_fields',
+  'york_drupal_theme_metadata_policies',
+];
+
+/**
+ * Whether the page shows the About menu blocks.
+ *
+ * The blocks' own path visibility decides which pages these are, so the list
+ * of About paths lives in one place (the block config).
+ *
+ * @param array $page
+ *   The page render array, keyed by region.
+ */
+function york_drupal_theme_is_about_page(array $page): bool {
+  $sidebar = $page['sidebar_first'] ?? [];
+  return (bool) array_intersect(YORK_DRUPAL_THEME_ABOUT_BLOCKS, array_keys($sidebar));
+}
+
+/**
+ * Implements hook_preprocess_HOOK() for html.
+ */
+function york_drupal_theme_preprocess_html(&$variables) {
+  if (york_drupal_theme_is_about_page($variables['page'] ?? [])) {
+    $variables['attributes']['class'][] = 'about-section';
+  }
 }
 
 /**
@@ -1037,6 +1119,13 @@ function york_drupal_theme_preprocess_page(&$variables) {
     $variables['cat_title'] = 'Cat : Persian Cat Owned by Harry Shearer [copy]';
     $variables['cat_description'] = "Image of a picture on a cork board of a cat with a blanket over its head. The words 'What's It Like Out?' are written on the left-hand side.";
     $variables['cat_date'] = 'October 2, 1957';
+  }
+
+  // The About menu takes a quarter of the row on large screens. Barrio gives
+  // the sidebar col-md-4, which the search facets keep.
+  if (york_drupal_theme_is_about_page($variables['page'])
+    && ($variables['sidebar_first_attributes'] ?? NULL) instanceof Attribute) {
+    $variables['sidebar_first_attributes']->addClass('col-lg-3');
   }
 
   $route_name = \Drupal::routeMatch()->getRouteName();
